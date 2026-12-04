@@ -1,6 +1,9 @@
 package main
 
-import "stockflow/internal/repository"
+import (
+	"stockflow/internal/repository"
+	"stockflow/internal/service"
+)
 
 type seedProduct struct {
 	repository.InsertProductParams
@@ -40,4 +43,16 @@ var seedStockOuts = []struct {
 }{
 	{sku: "MIE-GRG-85", qty: 40, note: "Damaged carton"},
 	{sku: "SSU-UHT-1L", qty: 6, note: "Expired, returned to supplier"},
+}
+
+var seedOrders = []service.CreateOrderInput{
+	{Customer: "Toko Sinar Jaya", Items: []service.OrderItemInput{
+		{SKU: "BRS-PRM-5KG", Qty: 5},
+		{SKU: "MNY-GRG-2L", Qty: 10},
+		{SKU: "GLP-1KG", Qty: 12},
+	}},
+	{Customer: "Warung Bu Sari", Items: []service.OrderItemInput{
+		{SKU: "MIE-GRG-85", Qty: 48},
+		{SKU: "TEH-CLP-25", Qty: 6},
+	}},
 }

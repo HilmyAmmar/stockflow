@@ -39,6 +39,10 @@ func NotFound(message string) *Error {
 	return &Error{Code: CodeNotFound, Message: message}
 }
 
+func OrderAlreadyCancelled() *Error {
+	return &Error{Code: CodeOrderAlreadyCancelled, Message: "This order is already cancelled."}
+}
+
 func InsufficientStock(sku string, available int) *Error {
 	return &Error{
 		Code:      CodeInsufficientStock,

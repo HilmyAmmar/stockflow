@@ -1,9 +1,11 @@
 import {
   SERVER_ERROR_CODES,
   type AdjustStockInput,
+  type CreateOrderInput,
   type ErrorCode,
   type FieldError,
   type Movement,
+  type Order,
   type Product,
   type ProductPage,
   type ProductQuery,
@@ -83,6 +85,45 @@ export async function fetchMovements(productId: number, signal?: AbortSignal): P
     throw unreadable()
   }
   return data.map(toMovement)
+}
+
+export async function createOrder(input: CreateOrderInput): Promise<Order> {
+  return toOrder(await request('/orders', { method: 'POST', body: input }))
+}
+
+export async function fetchOrder(orderId: number, signal?: AbortSignal): Promise<Order> {
+  return toOrder(await request(`/orders/${orderId}`, { signal }))
+}
+
+export async function cancelOrder(orderId: number): Promise<Order> {
+  return toOrder(await request(`/orders/${orderId}/cancel`, { method: 'POST' }))
+}
+
+function toOrder(value: unknown): Order {
+  const row = asObject(value)
+  const status = str(row, 'status')
+  const items = row.items
+  if ((status !== 'CREATED' && status !== 'CANCELLED') || !Array.isArray(items)) {
+    throw unreadable()
+  }
+  return {
+    id: int(row, 'id'),
+    customer: str(row, 'customer'),
+    status,
+    total: int(row, 'total'),
+    createdAt: str(row, 'created_at'),
+    cancelledAt: row.cancelled_at === null ? null : str(row, 'cancelled_at'),
+    items: items.map((value) => {
+      const item = asObject(value)
+      return {
+        sku: str(item, 'sku'),
+        name: str(item, 'name'),
+        qty: int(item, 'qty'),
+        unitPrice: int(item, 'unit_price'),
+        lineTotal: int(item, 'line_total'),
+      }
+    }),
+  }
 }
 
 function toMovement(value: unknown): Movement {

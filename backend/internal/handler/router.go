@@ -12,6 +12,9 @@ func New(pool *pgxpool.Pool) http.Handler {
 	mux.HandleFunc("GET /api/products", listProductsHandler(pool))
 	mux.HandleFunc("POST /api/products/{id}/stock", adjustStockHandler(pool))
 	mux.HandleFunc("GET /api/products/{id}/movements", listMovementsHandler(pool))
+	mux.HandleFunc("POST /api/orders", createOrderHandler(pool))
+	mux.HandleFunc("GET /api/orders/{id}", getOrderHandler(pool))
+	mux.HandleFunc("POST /api/orders/{id}/cancel", cancelOrderHandler(pool))
 	mux.HandleFunc("/api/", apiNotFound)
 	return logRequests(recoverPanics(mux))
 }

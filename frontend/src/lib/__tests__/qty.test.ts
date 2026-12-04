@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseQty } from '../validation'
+import { parseQty } from '../qty'
 
 describe('parseQty', () => {
   it('accepts a whole number greater than 0', () => {

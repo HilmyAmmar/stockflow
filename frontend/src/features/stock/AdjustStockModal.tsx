@@ -3,7 +3,7 @@ import type { MovementType, Product } from '../../api/types'
 import { Modal } from '../../components/Modal'
 import { strings } from './strings'
 import { useAdjustStock } from './useStock'
-import { parseQty } from './validation'
+import { parseQty } from '../../lib/qty'
 
 type AdjustStockModalProps = {
   product: Product

@@ -120,6 +120,40 @@ curl -s localhost:8080/api/products/4/movements
 Newest first, as `{"data": [...]}`. `order_id` is set on movements written by
 an order or its cancellation.
 
+### Create an order
+
+```sh
+curl -s -X POST localhost:8080/api/orders \
+  -H "Content-Type: application/json" \
+  -d '{"customer":"Toko Maju","items":[{"sku":"GLP-1KG","qty":3},{"sku":"KCP-MNS-600","qty":2}]}'
+```
+
+`201` with the order, its items at the current product price and the total
+computed by the server. Every problem with the request comes back at once:
+
+```json
+{"error": {"code": "VALIDATION_FAILED", "message": "The order has some problems.", "fields": [
+  {"field": "customer", "message": "is required"},
+  {"field": "items[0].sku", "message": "is not a known SKU"},
+  {"field": "items[2].sku", "message": "appears more than once in this order"}]}}
+```
+
+If any item is short, nothing is written and the response names it:
+
+```json
+{"error": {"code": "INSUFFICIENT_STOCK", "message": "Not enough stock: only 6 available.", "sku": "KCP-MNS-600", "available": 6}}
+```
+
+### Order detail and cancel
+
+```sh
+curl -s localhost:8080/api/orders/3
+curl -s -X POST localhost:8080/api/orders/3/cancel
+```
+
+Cancelling puts every item's stock back and returns the cancelled order. A
+second cancel answers `409 ORDER_ALREADY_CANCELLED`.
+
 ## Design decisions
 
 - **Stock never goes negative, even under concurrent requests.** A stock-out
@@ -128,6 +162,21 @@ an order or its cancellation.
   by another request. When it updates nothing, the current stock is read only
   to report `available`. The movement row is written in the same transaction,
   and `CHECK (stock >= 0)` stays as a backstop.
+- **An order is all or nothing.** The request is validated in full before
+  anything is written. Then, in one transaction, every item gets the same
+  guarded decrement, followed by the order, its items and one `out` movement
+  per item. The first short item rolls the whole transaction back.
+- **Items are taken in SKU order.** Two orders touching the same products lock
+  their rows in the same order, so they wait for each other instead of
+  deadlocking.
+- **Prices come from the database.** `unit_price` is read from the row the
+  decrement just locked, and the total is summed on the server as a `BIGINT`
+  (the column was widened from `INTEGER`, which a large order could overflow).
+  A price field in the request is rejected as an unknown field.
+- **Cancel is one conditional update** on `status = 'CREATED'`, so two
+  cancels at once restore stock only once; the loser gets `409`.
+- **Ordering an inactive product is refused** with a validation error.
+  Adjusting its stock by hand is still allowed.
 - **Stock only changes through a movement.** Every change writes a
   `stock_movements` row in the same transaction, so the history always adds up
   to the current stock.

@@ -76,6 +76,19 @@ func InsertProduct(ctx context.Context, q Querier, params InsertProductParams) (
 	return pgx.CollectExactlyOneRow(rows, scanProduct)
 }
 
+func FindProductsBySKU(ctx context.Context, q Querier, skus []string) ([]domain.Product, error) {
+	rows, err := q.Query(ctx, `
+		SELECT id, sku, name, price, stock, is_active, created_at, NULL::timestamptz
+		FROM products
+		WHERE sku = ANY($1)`,
+		skus,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, scanProduct)
+}
+
 func IncreaseStock(ctx context.Context, q Querier, productID, qty int) (domain.Product, error) {
 	rows, err := q.Query(ctx, `
 		UPDATE products SET stock = stock + $2

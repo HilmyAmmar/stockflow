@@ -88,5 +88,10 @@ func seed(ctx context.Context, pool *pgxpool.Pool) (bool, error) {
 			return false, fmt.Errorf("take stock out of %s: %w", out.sku, err)
 		}
 	}
+	for _, order := range seedOrders {
+		if _, err := service.CreateOrder(ctx, pool, order); err != nil {
+			return false, fmt.Errorf("create order for %s: %w", order.Customer, err)
+		}
+	}
 	return true, nil
 }

@@ -55,6 +55,31 @@ export type AdjustStockInput = {
   note: string
 }
 
+export type OrderStatus = 'CREATED' | 'CANCELLED'
+
+export type OrderItem = {
+  sku: string
+  name: string
+  qty: number
+  unitPrice: number
+  lineTotal: number
+}
+
+export type Order = {
+  id: number
+  customer: string
+  status: OrderStatus
+  total: number
+  createdAt: string
+  cancelledAt: string | null
+  items: OrderItem[]
+}
+
+export type CreateOrderInput = {
+  customer: string
+  items: Array<{ sku: string; qty: number }>
+}
+
 export type ProductPage = {
   products: Product[]
   page: number

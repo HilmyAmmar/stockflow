@@ -13,12 +13,12 @@ import (
 	"stockflow/internal/testdb"
 )
 
-func createProduct(t *testing.T, pool *pgxpool.Pool, stock int) int {
+func createProduct(t *testing.T, pool *pgxpool.Pool, sku string, price, stock int) int {
 	t.Helper()
 	var id int
 	err := pool.QueryRow(context.Background(),
-		"INSERT INTO products (sku, name, price, stock) VALUES ('GLP-1KG', 'Gula Pasir 1 kg', 17500, $1) RETURNING id",
-		stock,
+		"INSERT INTO products (sku, name, price, stock) VALUES ($1, $1, $2, $3) RETURNING id",
+		sku, price, stock,
 	).Scan(&id)
 	if err != nil {
 		t.Fatalf("insert product: %v", err)
@@ -42,7 +42,7 @@ func stockAndMovements(t *testing.T, pool *pgxpool.Pool, productID int) (int, in
 
 func TestStockOutBeyondAvailableIsRejectedAndWritesNothing(t *testing.T) {
 	pool := testdb.Open(t, "service")
-	productID := createProduct(t, pool, 5)
+	productID := createProduct(t, pool, "GLP-1KG", 17500, 5)
 
 	_, err := AdjustStock(context.Background(), pool, productID, AdjustStockInput{Type: domain.MovementOut, Qty: 6})
 
@@ -58,7 +58,7 @@ func TestStockOutBeyondAvailableIsRejectedAndWritesNothing(t *testing.T) {
 
 func TestStockInWritesAMovementAndUpdatesStock(t *testing.T) {
 	pool := testdb.Open(t, "service")
-	productID := createProduct(t, pool, 5)
+	productID := createProduct(t, pool, "GLP-1KG", 17500, 5)
 
 	product, err := AdjustStock(context.Background(), pool, productID, AdjustStockInput{Type: domain.MovementIn, Qty: 20, Note: "Supplier delivery"})
 	if err != nil {
@@ -73,7 +73,7 @@ func TestStockInWritesAMovementAndUpdatesStock(t *testing.T) {
 
 func TestConcurrentStockOutsNeverOversell(t *testing.T) {
 	pool := testdb.Open(t, "service")
-	productID := createProduct(t, pool, 10)
+	productID := createProduct(t, pool, "GLP-1KG", 17500, 10)
 
 	var wg sync.WaitGroup
 	var mu sync.Mutex
