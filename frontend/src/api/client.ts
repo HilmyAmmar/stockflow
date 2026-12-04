@@ -1,13 +1,4 @@
-import { SERVER_ERROR_CODES, type ErrorCode, type FieldError, type ServerErrorCode } from './types'
-
-type ApiErrorInit = {
-  status: number
-  code: ErrorCode
-  message: string
-  fields?: FieldError[]
-  sku?: string | null
-  available?: number | null
-}
+import { SERVER_ERROR_CODES, type ErrorCode, type FieldError, type Product, type ProductPage, type ProductQuery } from './types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -16,7 +7,14 @@ export class ApiError extends Error {
   readonly sku: string | null
   readonly available: number | null
 
-  constructor(init: ApiErrorInit) {
+  constructor(init: {
+    status: number
+    code: ErrorCode
+    message: string
+    fields?: FieldError[]
+    sku?: string | null
+    available?: number | null
+  }) {
     super(init.message)
     this.name = 'ApiError'
     this.status = init.status
@@ -36,11 +34,52 @@ type RequestOptions = {
   signal?: AbortSignal
 }
 
+type Json = Record<string, unknown>
+
 const UNREACHABLE_MESSAGE = 'The server is not reachable right now. Make sure the API is running, then try again.'
 const NETWORK_MESSAGE = 'Cannot reach the server. Check your connection and try again.'
 const UNREADABLE_MESSAGE = 'The server sent a response that could not be read.'
 
-export async function request(path: string, options: RequestOptions = {}): Promise<unknown> {
+export async function fetchProducts(query: ProductQuery, signal?: AbortSignal): Promise<ProductPage> {
+  const body = asObject(
+    await request('/products', {
+      query: {
+        search: query.search,
+        filter: query.filter === 'all' ? undefined : query.filter,
+        page: query.page,
+        limit: query.limit,
+      },
+      signal,
+    }),
+  )
+  const data = body.data
+  if (!Array.isArray(data)) {
+    throw unreadable()
+  }
+  return {
+    products: data.map(toProduct),
+    page: int(body, 'page'),
+    limit: int(body, 'limit'),
+    total: int(body, 'total'),
+  }
+}
+
+function toProduct(value: unknown): Product {
+  const row = asObject(value)
+  const lastMovementAt = row.last_movement_at
+  return {
+    id: int(row, 'id'),
+    sku: str(row, 'sku'),
+    name: str(row, 'name'),
+    price: int(row, 'price'),
+    stock: int(row, 'stock'),
+    isActive: bool(row, 'is_active'),
+    createdAt: str(row, 'created_at'),
+    lastMovementAt: lastMovementAt === null ? null : str(row, 'last_movement_at'),
+  }
+}
+
+async function request(path: string, options: RequestOptions = {}): Promise<unknown> {
   const { method = 'GET', query, body, signal } = options
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) {
@@ -70,7 +109,7 @@ export async function request(path: string, options: RequestOptions = {}): Promi
     throw toApiError(response.status, payload)
   }
   if (payload === undefined) {
-    throw new ApiError({ status: response.status, code: 'UNEXPECTED_RESPONSE', message: UNREADABLE_MESSAGE })
+    throw unreadable(response.status)
   }
   return payload
 }
@@ -78,10 +117,9 @@ export async function request(path: string, options: RequestOptions = {}): Promi
 function buildUrl(path: string, query: Record<string, QueryValue> | undefined): string {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query ?? {})) {
-    if (value === undefined || value === '') {
-      continue
+    if (value !== undefined && value !== '') {
+      params.set(key, String(value))
     }
-    params.set(key, String(value))
   }
   const search = params.toString()
   return search === '' ? `/api${path}` : `/api${path}?${search}`
@@ -100,39 +138,65 @@ async function readJson(response: Response): Promise<unknown> {
 }
 
 function toApiError(status: number, payload: unknown): ApiError {
-  const envelope = isRecord(payload) && isRecord(payload.error) ? payload.error : null
-  if (envelope === null || !isServerErrorCode(envelope.code)) {
+  const envelope = isObject(payload) && isObject(payload.error) ? payload.error : null
+  const code = envelope?.code
+  if (envelope === null || typeof code !== 'string' || !(SERVER_ERROR_CODES as readonly string[]).includes(code)) {
     return new ApiError({
       status,
       code: 'UNEXPECTED_RESPONSE',
       message: status >= 500 ? UNREACHABLE_MESSAGE : `The request failed (HTTP ${status}).`,
     })
   }
+  const fields = Array.isArray(envelope.fields) ? envelope.fields : []
   return new ApiError({
     status,
-    code: envelope.code,
+    code: code as ErrorCode,
     message: typeof envelope.message === 'string' && envelope.message !== '' ? envelope.message : `The request failed (HTTP ${status}).`,
-    fields: parseFields(envelope.fields),
+    fields: fields.flatMap((item): FieldError[] =>
+      isObject(item) && typeof item.field === 'string' && typeof item.message === 'string'
+        ? [{ field: item.field, message: item.message }]
+        : [],
+    ),
     sku: typeof envelope.sku === 'string' ? envelope.sku : null,
     available: typeof envelope.available === 'number' ? envelope.available : null,
   })
 }
 
-function parseFields(value: unknown): FieldError[] {
-  if (!Array.isArray(value)) {
-    return []
-  }
-  return value.flatMap((item): FieldError[] =>
-    isRecord(item) && typeof item.field === 'string' && typeof item.message === 'string'
-      ? [{ field: item.field, message: item.message }]
-      : [],
-  )
+function unreadable(status = 200): ApiError {
+  return new ApiError({ status, code: 'UNEXPECTED_RESPONSE', message: UNREADABLE_MESSAGE })
 }
 
-function isServerErrorCode(value: unknown): value is ServerErrorCode {
-  return typeof value === 'string' && (SERVER_ERROR_CODES as readonly string[]).includes(value)
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function asObject(value: unknown): Json {
+  if (!isObject(value)) {
+    throw unreadable()
+  }
+  return value
+}
+
+function str(row: Json, key: string): string {
+  const value = row[key]
+  if (typeof value !== 'string') {
+    throw unreadable()
+  }
+  return value
+}
+
+function int(row: Json, key: string): number {
+  const value = row[key]
+  if (typeof value !== 'number' || !Number.isInteger(value)) {
+    throw unreadable()
+  }
+  return value
+}
+
+function bool(row: Json, key: string): boolean {
+  const value = row[key]
+  if (typeof value !== 'boolean') {
+    throw unreadable()
+  }
+  return value
 }

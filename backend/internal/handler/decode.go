@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"reflect"
+	"strconv"
 	"strings"
 
 	"stockflow/internal/apperr"
@@ -71,4 +73,17 @@ func describeKind(t reflect.Type) string {
 	default:
 		return "an object"
 	}
+}
+
+func intQueryParam(query url.Values, name string, fallback int, fields *[]apperr.FieldError) int {
+	raw := query.Get(name)
+	if raw == "" {
+		return fallback
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil {
+		*fields = append(*fields, apperr.FieldError{Field: name, Message: "must be an integer"})
+		return fallback
+	}
+	return value
 }

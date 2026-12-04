@@ -17,7 +17,8 @@ docker compose up -d
 ```
 
 Starts PostgreSQL on `localhost:5432` and a one-shot `seed` container that
-applies the migrations (and, from the first feature on, loads the sample data).
+applies the migrations and loads 16 sample products. Seeding only runs on an
+empty catalog, so running it again changes nothing.
 
 ```sh
 cd backend
@@ -77,3 +78,37 @@ All errors share one envelope:
 ```sh
 curl -s localhost:8080/api/health
 ```
+
+### List products
+
+```sh
+curl -s "localhost:8080/api/products?search=gula&filter=active&page=1&limit=20"
+```
+
+`search` matches SKU or name, case-insensitive; `%` and `_` are matched as
+plain text. `filter` is `all` (default), `active`, `inactive` or `low_stock`.
+`page` starts at 1, `limit` defaults to 20 and is capped at 100. Each product
+carries `last_movement_at`, the time of its newest stock movement or `null`.
+
+```json
+{"data": [{"id": 3, "sku": "GLP-1KG", "name": "Gula Pasir 1 kg", "price": 17500, "stock": 0,
+  "is_active": true, "created_at": "2026-12-04T14:45:14Z", "last_movement_at": null}],
+ "page": 1, "limit": 20, "total": 1}
+```
+
+## Design decisions
+
+- **`last_movement_at` is derived, not stored.** The list joins the newest
+  `stock_movements.created_at` per product, backed by an index on
+  `(product_id, created_at DESC)`. One source of truth, and no second write to
+  keep in step with every movement.
+- **`filter` is an addition to the contract.** Filtering one page of a
+  paginated list on the client would hide matches on other pages, so the
+  server filters. Omitting it behaves exactly like the original contract.
+- **Low stock means active and `stock <= 10`.** An inactive product is not
+  sold, so it does not count as running low.
+- **The count and the page are read in one snapshot** (a read-only,
+  repeatable-read transaction), so `total` always agrees with the rows.
+- **Failure is not empty.** On the products page a failed first load shows the
+  server's message with Retry; an empty result shows a calm message instead.
+  A failed refresh keeps the rows already on screen and says so.

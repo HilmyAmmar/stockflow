@@ -1,7 +1,6 @@
 import { useParams } from 'react-router'
-import { PageHeader } from '../components/PageHeader'
 
 export function OrderDetailPage() {
   const { id } = useParams()
-  return <PageHeader title={`Order #${id ?? ''}`} />
+  return <h1 className="mb-6 text-2xl font-semibold tracking-tight">Order #{id}</h1>
 }

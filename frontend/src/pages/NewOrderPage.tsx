@@ -1,5 +1,3 @@
-import { PageHeader } from '../components/PageHeader'
-
 export function NewOrderPage() {
-  return <PageHeader title="New order" />
+  return <h1 className="mb-6 text-2xl font-semibold tracking-tight">New order</h1>
 }

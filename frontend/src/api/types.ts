@@ -16,3 +16,30 @@ export type FieldError = {
   field: string
   message: string
 }
+
+export type ProductFilter = 'all' | 'active' | 'inactive' | 'low_stock'
+
+export type Product = {
+  id: number
+  sku: string
+  name: string
+  price: number
+  stock: number
+  isActive: boolean
+  createdAt: string
+  lastMovementAt: string | null
+}
+
+export type ProductQuery = {
+  search: string
+  filter: ProductFilter
+  page: number
+  limit: number
+}
+
+export type ProductPage = {
+  products: Product[]
+  page: number
+  limit: number
+  total: number
+}
