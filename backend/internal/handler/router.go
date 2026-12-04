@@ -1,0 +1,14 @@
+package handler
+
+import (
+	"net/http"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func New(pool *pgxpool.Pool) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/health", healthHandler(pool))
+	mux.HandleFunc("/api/", apiNotFound)
+	return logRequests(recoverPanics(mux))
+}

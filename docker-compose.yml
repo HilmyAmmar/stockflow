@@ -1,0 +1,48 @@
+name: stockflow
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: stockflow
+      POSTGRES_PASSWORD: stockflow
+      POSTGRES_DB: stockflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stockflow -d stockflow"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  seed:
+    build: ./backend
+    entrypoint: ["/app/seed"]
+    environment:
+      DATABASE_URL: postgres://stockflow:stockflow@db:5432/stockflow?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  backend-test:
+    profiles: ["test"]
+    image: golang:1.26
+    working_dir: /src
+    command: ["go", "test", "-race", "-count=1", "./..."]
+    environment:
+      TEST_DATABASE_URL: postgres://stockflow:stockflow@db:5432/postgres?sslmode=disable
+    volumes:
+      - ./backend:/src
+      - go-modules:/go/pkg/mod
+      - go-build-cache:/root/.cache/go-build
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  go-modules:
+  go-build-cache:
