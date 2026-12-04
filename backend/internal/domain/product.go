@@ -15,6 +15,13 @@ type Product struct {
 	LastMovementAt *time.Time
 }
 
+type ProductSummary struct {
+	TotalProducts   int
+	ActiveProducts  int
+	TotalStockValue int64
+	LowStockCount   int
+}
+
 type ProductFilter string
 
 const (

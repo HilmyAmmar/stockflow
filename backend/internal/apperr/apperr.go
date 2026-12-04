@@ -39,6 +39,17 @@ func NotFound(message string) *Error {
 	return &Error{Code: CodeNotFound, Message: message}
 }
 
+func SKUAlreadyExists(sku string) *Error {
+	return &Error{Code: CodeSKUAlreadyExists, Message: fmt.Sprintf("SKU %s is already used by another product.", sku), SKU: sku}
+}
+
+func ProductHasHistory() *Error {
+	return &Error{
+		Code:    CodeProductHasHistory,
+		Message: "This product has stock or order history and cannot be deleted. Mark it inactive instead.",
+	}
+}
+
 func OrderAlreadyCancelled() *Error {
 	return &Error{Code: CodeOrderAlreadyCancelled, Message: "This order is already cancelled."}
 }

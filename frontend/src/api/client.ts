@@ -5,10 +5,13 @@ import {
   type ErrorCode,
   type FieldError,
   type Movement,
+  type NewProductInput,
   type Order,
   type Product,
+  type ProductInput,
   type ProductPage,
   type ProductQuery,
+  type ProductSummary,
 } from './types'
 
 export class ApiError extends Error {
@@ -73,6 +76,38 @@ export async function fetchProducts(query: ProductQuery, signal?: AbortSignal): 
     limit: int(body, 'limit'),
     total: int(body, 'total'),
   }
+}
+
+export async function fetchSummary(signal?: AbortSignal): Promise<ProductSummary> {
+  const body = asObject(await request('/products/summary', { signal }))
+  return {
+    totalProducts: int(body, 'total_products'),
+    activeProducts: int(body, 'active_products'),
+    totalStockValue: int(body, 'total_stock_value'),
+    lowStockCount: int(body, 'low_stock_count'),
+  }
+}
+
+export async function createProduct(input: NewProductInput): Promise<Product> {
+  return toProduct(
+    await request('/products', {
+      method: 'POST',
+      body: { sku: input.sku, name: input.name, price: input.price, is_active: input.isActive },
+    }),
+  )
+}
+
+export async function updateProduct(productId: number, input: ProductInput): Promise<Product> {
+  return toProduct(
+    await request(`/products/${productId}`, {
+      method: 'PUT',
+      body: { name: input.name, price: input.price, is_active: input.isActive },
+    }),
+  )
+}
+
+export async function deleteProduct(productId: number): Promise<void> {
+  await request(`/products/${productId}`, { method: 'DELETE' })
 }
 
 export async function adjustStock(productId: number, input: AdjustStockInput): Promise<Product> {

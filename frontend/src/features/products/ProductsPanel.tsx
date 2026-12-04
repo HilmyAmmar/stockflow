@@ -15,9 +15,11 @@ type ProductsPanelProps = {
   refreshToken: number
   onAdjustStock: (product: Product) => void
   onShowHistory: (product: Product) => void
+  onEdit: (product: Product) => void
+  onDelete: (product: Product) => void
 }
 
-export function ProductsPanel({ refreshToken, onAdjustStock, onShowHistory }: ProductsPanelProps) {
+export function ProductsPanel({ refreshToken, onAdjustStock, onShowHistory, onEdit, onDelete }: ProductsPanelProps) {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<ProductFilter>('all')
   const [page, setPage] = useState(1)
@@ -80,6 +82,8 @@ export function ProductsPanel({ refreshToken, onAdjustStock, onShowHistory }: Pr
             busy={state.refreshing}
             onAdjustStock={onAdjustStock}
             onShowHistory={onShowHistory}
+            onEdit={onEdit}
+            onDelete={onDelete}
           />
           <nav aria-label="Pagination" className="mt-3 flex items-center justify-between text-sm text-slate-600">
             <span>

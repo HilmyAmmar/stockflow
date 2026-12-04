@@ -30,6 +30,21 @@ export type Product = {
   lastMovementAt: string | null
 }
 
+export type ProductInput = {
+  name: string
+  price: number
+  isActive: boolean
+}
+
+export type NewProductInput = ProductInput & { sku: string }
+
+export type ProductSummary = {
+  totalProducts: number
+  activeProducts: number
+  totalStockValue: number
+  lowStockCount: number
+}
+
 export type ProductQuery = {
   search: string
   filter: ProductFilter

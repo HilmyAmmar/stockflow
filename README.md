@@ -96,6 +96,36 @@ carries `last_movement_at`, the time of its newest stock movement or `null`.
  "page": 1, "limit": 20, "total": 1}
 ```
 
+### Summary
+
+```sh
+curl -s localhost:8080/api/products/summary
+```
+
+```json
+{"total_products": 16, "active_products": 14, "total_stock_value": 12200100, "low_stock_count": 3}
+```
+
+`total_products` counts every product. The other three cover active products
+only.
+
+### Create, edit and delete a product
+
+```sh
+curl -s -X POST localhost:8080/api/products   -H "Content-Type: application/json"   -d '{"sku":"KPI-ABC-200","name":"Kopi Bubuk 200 g","price":24500}'
+
+curl -s -X PUT localhost:8080/api/products/17   -H "Content-Type: application/json"   -d '{"name":"Kopi Bubuk 200 g","price":26000,"is_active":false}'
+
+curl -s -X DELETE localhost:8080/api/products/17
+```
+
+Create answers `201` with the product, which starts at stock 0; `is_active`
+defaults to `true`. `sku` may hold letters, digits and hyphens, up to 40
+characters, and a taken one answers `409 SKU_ALREADY_EXISTS`. `PUT` needs all
+of `name`, `price` and `is_active`; `sku` and `stock` are rejected as unknown
+fields. Delete answers `204`, or `409 PRODUCT_HAS_HISTORY` once the product
+has any stock movement or order item.
+
 ### Adjust stock
 
 ```sh
@@ -179,7 +209,8 @@ second cancel answers `409 ORDER_ALREADY_CANCELLED`.
   Adjusting its stock by hand is still allowed.
 - **Stock only changes through a movement.** Every change writes a
   `stock_movements` row in the same transaction, so the history always adds up
-  to the current stock.
+  to the current stock. A new product starts at 0, and create and edit never
+  touch stock.
 - **`last_movement_at` is derived, not stored.** The list joins the newest
   `stock_movements.created_at` per product, backed by an index on
   `(product_id, created_at DESC)`. One source of truth, and no second write to
@@ -187,6 +218,15 @@ second cancel answers `409 ORDER_ALREADY_CANCELLED`.
 - **`filter` is an addition to the contract.** Filtering one page of a
   paginated list on the client would hide matches on other pages, so the
   server filters. Omitting it behaves exactly like the original contract.
+- **A product's SKU never changes, and a product with history is never
+  deleted.** Order items point at the SKU, and movements explain the current
+  stock, so editing one or deleting the other would rewrite the past. The
+  history check runs inside the delete transaction, and the foreign keys map
+  to the same `409` if a movement lands in between. Deactivating is the way to
+  retire a product.
+- **The summary is computed by the database** in one query. Stock value is
+  `sum(price * stock)` as a `BIGINT` over active products; an inactive
+  product is not for sale, so its stock is not counted as value or as low.
 - **Low stock means active and `stock <= 10`.** An inactive product is not
   sold, so it does not count as running low.
 - **The count and the page are read in one snapshot** (a read-only,

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ApiError } from '../api/client'
+import type { FieldError } from '../api/types'
 
 export function useDebounce<T>(value: T, delayMs: number): T {
   const [debounced, setDebounced] = useState(value)
@@ -75,4 +77,33 @@ export function useRemoteData<T>(load: (signal: AbortSignal) => Promise<T>, key:
   }
 
   return { state, reload }
+}
+
+export type SubmitFailure = { message: string; sku: string | null; available: number | null; fields: FieldError[] }
+
+type SubmitState = { status: 'idle' } | { status: 'pending' } | ({ status: 'failure' } & SubmitFailure)
+
+function failureOf(error: unknown): SubmitFailure {
+  if (error instanceof ApiError) {
+    return { message: error.message, sku: error.sku, available: error.available, fields: error.fields }
+  }
+  return { message: 'Something went wrong. Please try again.', sku: null, available: null, fields: [] }
+}
+
+export function useSubmit<Args extends unknown[], Result>(action: (...args: Args) => Promise<Result>) {
+  const [state, setState] = useState<SubmitState>({ status: 'idle' })
+
+  async function submit(...args: Args): Promise<Result | null> {
+    setState({ status: 'pending' })
+    try {
+      const result = await action(...args)
+      setState({ status: 'idle' })
+      return result
+    } catch (error) {
+      setState({ status: 'failure', ...failureOf(error) })
+      return null
+    }
+  }
+
+  return { state, submit }
 }

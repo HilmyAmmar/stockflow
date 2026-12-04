@@ -121,6 +121,55 @@ func FindProductStock(ctx context.Context, q Querier, productID int) (int, error
 	return stock, err
 }
 
+func SummarizeProducts(ctx context.Context, q Querier, lowStockThreshold int) (domain.ProductSummary, error) {
+	var summary domain.ProductSummary
+	err := q.QueryRow(ctx, `
+		SELECT
+			count(*),
+			count(*) FILTER (WHERE is_active),
+			COALESCE(sum(price::bigint * stock) FILTER (WHERE is_active), 0),
+			count(*) FILTER (WHERE is_active AND stock <= $1)
+		FROM products`,
+		lowStockThreshold,
+	).Scan(&summary.TotalProducts, &summary.ActiveProducts, &summary.TotalStockValue, &summary.LowStockCount)
+	return summary, err
+}
+
+type UpdateProductParams struct {
+	Name     string
+	Price    int
+	IsActive bool
+}
+
+func UpdateProduct(ctx context.Context, q Querier, productID int, params UpdateProductParams) (domain.Product, error) {
+	rows, err := q.Query(ctx, `
+		UPDATE products SET name = $2, price = $3, is_active = $4
+		WHERE id = $1
+		RETURNING id, sku, name, price, stock, is_active, created_at,
+			(SELECT max(created_at) FROM stock_movements WHERE product_id = products.id)`,
+		productID, params.Name, params.Price, params.IsActive,
+	)
+	if err != nil {
+		return domain.Product{}, err
+	}
+	return pgx.CollectExactlyOneRow(rows, scanProduct)
+}
+
+func ProductHasHistory(ctx context.Context, q Querier, productID int) (bool, error) {
+	var hasHistory bool
+	err := q.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM stock_movements WHERE product_id = $1)
+			OR EXISTS (SELECT 1 FROM sales_order_items i JOIN products p ON p.sku = i.sku WHERE p.id = $1)`,
+		productID,
+	).Scan(&hasHistory)
+	return hasHistory, err
+}
+
+func DeleteProduct(ctx context.Context, q Querier, productID int) (bool, error) {
+	tag, err := q.Exec(ctx, `DELETE FROM products WHERE id = $1`, productID)
+	return tag.RowsAffected() == 1, err
+}
+
 func AnyProductExists(ctx context.Context, q Querier) (bool, error) {
 	var exists bool
 	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM products)`).Scan(&exists)

@@ -30,11 +30,13 @@ type ProductTableProps = {
   busy: boolean
   onAdjustStock: (product: Product) => void
   onShowHistory: (product: Product) => void
+  onEdit: (product: Product) => void
+  onDelete: (product: Product) => void
 }
 
 const actionButton = 'rounded-md px-2 py-1 text-xs font-medium text-slate-700 ring-1 ring-slate-300 hover:bg-slate-100'
 
-export function ProductTable({ products, busy, onAdjustStock, onShowHistory }: ProductTableProps) {
+export function ProductTable({ products, busy, onAdjustStock, onShowHistory, onEdit, onDelete }: ProductTableProps) {
   const now = useNow()
   return (
     <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
@@ -83,6 +85,16 @@ export function ProductTable({ products, busy, onAdjustStock, onShowHistory }: P
                   </button>
                   <button type="button" className={actionButton} onClick={() => onShowHistory(product)}>
                     {strings.history}
+                  </button>
+                  <button type="button" className={actionButton} onClick={() => onEdit(product)}>
+                    {strings.edit}
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-md px-2 py-1 text-xs font-medium text-red-700 ring-1 ring-red-200 hover:bg-red-50"
+                    onClick={() => onDelete(product)}
+                  >
+                    {strings.delete}
                   </button>
                 </div>
               </td>
