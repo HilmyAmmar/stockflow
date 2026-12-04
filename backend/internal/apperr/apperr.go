@@ -38,3 +38,12 @@ func Validation(message string, fields ...FieldError) *Error {
 func NotFound(message string) *Error {
 	return &Error{Code: CodeNotFound, Message: message}
 }
+
+func InsufficientStock(sku string, available int) *Error {
+	return &Error{
+		Code:      CodeInsufficientStock,
+		Message:   fmt.Sprintf("Not enough stock: only %d available.", available),
+		SKU:       sku,
+		Available: &available,
+	}
+}

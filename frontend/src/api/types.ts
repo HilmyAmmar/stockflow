@@ -37,6 +37,24 @@ export type ProductQuery = {
   limit: number
 }
 
+export type MovementType = 'in' | 'out'
+
+export type Movement = {
+  id: number
+  productId: number
+  type: MovementType
+  qty: number
+  note: string
+  orderId: number | null
+  createdAt: string
+}
+
+export type AdjustStockInput = {
+  type: MovementType
+  qty: number
+  note: string
+}
+
 export type ProductPage = {
   products: Product[]
   page: number

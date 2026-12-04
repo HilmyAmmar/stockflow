@@ -10,8 +10,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"stockflow/internal/config"
+	"stockflow/internal/domain"
 	"stockflow/internal/migrations"
 	"stockflow/internal/repository"
+	"stockflow/internal/service"
 )
 
 func main() {
@@ -56,13 +58,35 @@ func seed(ctx context.Context, pool *pgxpool.Pool) (bool, error) {
 		return false, nil
 	}
 
+	productIDs := make(map[string]int, len(seedProducts))
 	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		for _, product := range seedProducts {
-			if _, err := repository.InsertProduct(ctx, tx, product); err != nil {
-				return fmt.Errorf("insert product %s: %w", product.SKU, err)
+		for _, seed := range seedProducts {
+			product, err := repository.InsertProduct(ctx, tx, seed.InsertProductParams)
+			if err != nil {
+				return fmt.Errorf("insert product %s: %w", seed.SKU, err)
 			}
+			productIDs[seed.SKU] = product.ID
 		}
 		return nil
 	})
-	return err == nil, err
+	if err != nil {
+		return false, err
+	}
+
+	for _, seed := range seedProducts {
+		if seed.initialStock == 0 {
+			continue
+		}
+		input := service.AdjustStockInput{Type: domain.MovementIn, Qty: seed.initialStock, Note: "Initial stock"}
+		if _, err := service.AdjustStock(ctx, pool, productIDs[seed.SKU], input); err != nil {
+			return false, fmt.Errorf("add initial stock for %s: %w", seed.SKU, err)
+		}
+	}
+	for _, out := range seedStockOuts {
+		input := service.AdjustStockInput{Type: domain.MovementOut, Qty: out.qty, Note: out.note}
+		if _, err := service.AdjustStock(ctx, pool, productIDs[out.sku], input); err != nil {
+			return false, fmt.Errorf("take stock out of %s: %w", out.sku, err)
+		}
+	}
+	return true, nil
 }

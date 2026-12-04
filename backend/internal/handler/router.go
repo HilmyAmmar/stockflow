@@ -10,6 +10,8 @@ func New(pool *pgxpool.Pool) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", healthHandler(pool))
 	mux.HandleFunc("GET /api/products", listProductsHandler(pool))
+	mux.HandleFunc("POST /api/products/{id}/stock", adjustStockHandler(pool))
+	mux.HandleFunc("GET /api/products/{id}/movements", listMovementsHandler(pool))
 	mux.HandleFunc("/api/", apiNotFound)
 	return logRequests(recoverPanics(mux))
 }

@@ -96,8 +96,41 @@ carries `last_movement_at`, the time of its newest stock movement or `null`.
  "page": 1, "limit": 20, "total": 1}
 ```
 
+### Adjust stock
+
+```sh
+curl -s -X POST localhost:8080/api/products/7/stock \
+  -H "Content-Type: application/json" \
+  -d '{"type":"out","qty":9,"note":"Damaged"}'
+```
+
+Returns the updated product. Taking out more than is in stock is refused and
+nothing is written:
+
+```json
+{"error": {"code": "INSUFFICIENT_STOCK", "message": "Not enough stock: only 6 available.", "available": 6}}
+```
+
+### Movement history
+
+```sh
+curl -s localhost:8080/api/products/4/movements
+```
+
+Newest first, as `{"data": [...]}`. `order_id` is set on movements written by
+an order or its cancellation.
+
 ## Design decisions
 
+- **Stock never goes negative, even under concurrent requests.** A stock-out
+  is one conditional update, `UPDATE products SET stock = stock - $qty WHERE
+  id = $id AND stock >= $qty`, so the check and the write cannot be separated
+  by another request. When it updates nothing, the current stock is read only
+  to report `available`. The movement row is written in the same transaction,
+  and `CHECK (stock >= 0)` stays as a backstop.
+- **Stock only changes through a movement.** Every change writes a
+  `stock_movements` row in the same transaction, so the history always adds up
+  to the current stock.
 - **`last_movement_at` is derived, not stored.** The list joins the newest
   `stock_movements.created_at` per product, backed by an index on
   `(product_id, created_at DESC)`. One source of truth, and no second write to

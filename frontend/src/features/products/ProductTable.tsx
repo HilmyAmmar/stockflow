@@ -5,7 +5,7 @@ import { strings } from './strings'
 
 const LOW_STOCK_THRESHOLD = 10
 const NUMERIC_COLUMNS = [2, 3]
-const SKELETON_WIDTHS = ['w-20', 'w-40', 'w-16', 'w-8', 'w-14', 'w-16']
+const SKELETON_WIDTHS = ['w-20', 'w-40', 'w-16', 'w-8', 'w-14', 'w-16', 'w-28']
 
 function TableHeader() {
   return (
@@ -25,7 +25,16 @@ function TableHeader() {
   )
 }
 
-export function ProductTable({ products, busy }: { products: Product[]; busy: boolean }) {
+type ProductTableProps = {
+  products: Product[]
+  busy: boolean
+  onAdjustStock: (product: Product) => void
+  onShowHistory: (product: Product) => void
+}
+
+const actionButton = 'rounded-md px-2 py-1 text-xs font-medium text-slate-700 ring-1 ring-slate-300 hover:bg-slate-100'
+
+export function ProductTable({ products, busy, onAdjustStock, onShowHistory }: ProductTableProps) {
   const now = useNow()
   return (
     <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
@@ -66,6 +75,16 @@ export function ProductTable({ products, busy }: { products: Product[]; busy: bo
                     {formatRelative(product.lastMovementAt, now)}
                   </time>
                 )}
+              </td>
+              <td className="px-4 py-3">
+                <div className="flex gap-2">
+                  <button type="button" className={actionButton} onClick={() => onAdjustStock(product)}>
+                    {strings.adjustStock}
+                  </button>
+                  <button type="button" className={actionButton} onClick={() => onShowHistory(product)}>
+                    {strings.history}
+                  </button>
+                </div>
               </td>
             </tr>
           ))}

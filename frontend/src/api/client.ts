@@ -1,4 +1,13 @@
-import { SERVER_ERROR_CODES, type ErrorCode, type FieldError, type Product, type ProductPage, type ProductQuery } from './types'
+import {
+  SERVER_ERROR_CODES,
+  type AdjustStockInput,
+  type ErrorCode,
+  type FieldError,
+  type Movement,
+  type Product,
+  type ProductPage,
+  type ProductQuery,
+} from './types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -61,6 +70,35 @@ export async function fetchProducts(query: ProductQuery, signal?: AbortSignal): 
     page: int(body, 'page'),
     limit: int(body, 'limit'),
     total: int(body, 'total'),
+  }
+}
+
+export async function adjustStock(productId: number, input: AdjustStockInput): Promise<Product> {
+  return toProduct(await request(`/products/${productId}/stock`, { method: 'POST', body: input }))
+}
+
+export async function fetchMovements(productId: number, signal?: AbortSignal): Promise<Movement[]> {
+  const data = asObject(await request(`/products/${productId}/movements`, { signal })).data
+  if (!Array.isArray(data)) {
+    throw unreadable()
+  }
+  return data.map(toMovement)
+}
+
+function toMovement(value: unknown): Movement {
+  const row = asObject(value)
+  const type = str(row, 'type')
+  if (type !== 'in' && type !== 'out') {
+    throw unreadable()
+  }
+  return {
+    id: int(row, 'id'),
+    productId: int(row, 'product_id'),
+    type,
+    qty: int(row, 'qty'),
+    note: str(row, 'note'),
+    orderId: row.order_id === null ? null : int(row, 'order_id'),
+    createdAt: str(row, 'created_at'),
   }
 }
 

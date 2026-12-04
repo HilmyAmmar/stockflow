@@ -76,6 +76,38 @@ func InsertProduct(ctx context.Context, q Querier, params InsertProductParams) (
 	return pgx.CollectExactlyOneRow(rows, scanProduct)
 }
 
+func IncreaseStock(ctx context.Context, q Querier, productID, qty int) (domain.Product, error) {
+	rows, err := q.Query(ctx, `
+		UPDATE products SET stock = stock + $2
+		WHERE id = $1
+		RETURNING id, sku, name, price, stock, is_active, created_at, NULL::timestamptz`,
+		productID, qty,
+	)
+	if err != nil {
+		return domain.Product{}, err
+	}
+	return pgx.CollectExactlyOneRow(rows, scanProduct)
+}
+
+func DecreaseStock(ctx context.Context, q Querier, productID, qty int) (domain.Product, error) {
+	rows, err := q.Query(ctx, `
+		UPDATE products SET stock = stock - $2
+		WHERE id = $1 AND stock >= $2
+		RETURNING id, sku, name, price, stock, is_active, created_at, NULL::timestamptz`,
+		productID, qty,
+	)
+	if err != nil {
+		return domain.Product{}, err
+	}
+	return pgx.CollectExactlyOneRow(rows, scanProduct)
+}
+
+func FindProductStock(ctx context.Context, q Querier, productID int) (int, error) {
+	var stock int
+	err := q.QueryRow(ctx, `SELECT stock FROM products WHERE id = $1`, productID).Scan(&stock)
+	return stock, err
+}
+
 func AnyProductExists(ctx context.Context, q Querier) (bool, error) {
 	var exists bool
 	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM products)`).Scan(&exists)

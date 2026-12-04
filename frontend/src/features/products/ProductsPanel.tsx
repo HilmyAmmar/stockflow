@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ProductFilter } from '../../api/types'
+import type { Product, ProductFilter } from '../../api/types'
 import { EmptyState, FailureAlert, RefreshNotice } from '../../components/Feedback'
 import { useDebounce } from '../../lib/hooks'
 import { ProductTable, ProductTableSkeleton } from './ProductTable'
@@ -11,12 +11,18 @@ const PAGE_LIMIT = 20
 const pageButton =
   'rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50'
 
-export function ProductsPanel() {
+type ProductsPanelProps = {
+  refreshToken: number
+  onAdjustStock: (product: Product) => void
+  onShowHistory: (product: Product) => void
+}
+
+export function ProductsPanel({ refreshToken, onAdjustStock, onShowHistory }: ProductsPanelProps) {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<ProductFilter>('all')
   const [page, setPage] = useState(1)
   const debouncedSearch = useDebounce(search.trim(), 300)
-  const { state, reload } = useProducts({ search: debouncedSearch, filter, page, limit: PAGE_LIMIT })
+  const { state, reload } = useProducts({ search: debouncedSearch, filter, page, limit: PAGE_LIMIT }, refreshToken)
 
   function handleSearchChange(value: string) {
     setSearch(value)
@@ -69,7 +75,12 @@ export function ProductsPanel() {
 
       {state.status === 'success' && (
         <>
-          <ProductTable products={state.data.products} busy={state.refreshing} />
+          <ProductTable
+            products={state.data.products}
+            busy={state.refreshing}
+            onAdjustStock={onAdjustStock}
+            onShowHistory={onShowHistory}
+          />
           <nav aria-label="Pagination" className="mt-3 flex items-center justify-between text-sm text-slate-600">
             <span>
               {strings.showing(
